@@ -13,6 +13,7 @@ import scipy.sparse as sp
 class Dataset_Loader(dataset):
     data = None
     dataset_name = None
+    normalize_features = True
 
     def __init__(self, seed=None, dName=None, dDescription=None):
         super(Dataset_Loader, self).__init__(dName, dDescription)
@@ -25,6 +26,14 @@ class Dataset_Loader(dataset):
         r_mat_inv = sp.diags(r_inv)
         mx = r_mat_inv.dot(mx).dot(r_mat_inv)
         return mx
+    
+    def row_normalize(self, mx):
+        """divide each row by its sum, so every node's features add up to 1"""
+        rowsum = np.array(mx.sum(1))
+        r_inv = np.power(rowsum, -1.0).flatten()
+        r_inv[np.isinf(r_inv)] = 0.          # a row of all zeros stays zeros instead of dividing by 0
+        r_mat_inv = sp.diags(r_inv)
+        return r_mat_inv @ mx
 
     def sparse_mx_to_torch_sparse_tensor(self, sparse_mx):
         """Convert a sparse matrix to a torch sparse tensor."""
@@ -60,6 +69,8 @@ class Dataset_Loader(dataset):
         # load node data from file
         idx_features_labels = np.genfromtxt("{}/node".format(self.dataset_source_folder_path), dtype=np.dtype(str))
         features = sp.csr_matrix(idx_features_labels[:, 1:-1], dtype=np.float32)
+        if self.normalize_features:
+            features = self.row_normalize(features)
         onehot_labels = self.encode_onehot(idx_features_labels[:, -1])
 
         # load link data from file and build graph
