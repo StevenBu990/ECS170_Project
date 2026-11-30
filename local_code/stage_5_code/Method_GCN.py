@@ -31,16 +31,28 @@ class Method_GCN(method, nn.Module):
         x = self.dropout(x)
         x = torch.relu(self.gc1(x, adj))
         x = self.dropout(x)
-        return self.gc2(x, adj)
+        z0 = self.gc2(x, adj)              # the plain GCN's class scores
+        z = z0
+        for _ in range(self.prop_steps):
+            z = (1 - self.alpha) * torch.sparse.mm(adj, z) + self.alpha * z0
+        return z
     
     max_epoch = 200
     learning_rate = 0.01
     weight_decay = 5e-4          # L2 penalty on the weights (GCN paper setting), limits overfitting to 20 labels per class
+    wd_first_layer_only = True   # True: weight decay on layer 1 only (GCN paper); False: on all weights
+    prop_steps = 0
+    alpha = 0.1
 
     def train_model(self, X, A, y, idx_train, idx_val):
-        optimizer = torch.optim.Adam(self.parameters(), lr=self.learning_rate, weight_decay=self.weight_decay)
+        if self.wd_first_layer_only:
+            groups = [{'params': self.gc1.parameters(), 'weight_decay': self.weight_decay},
+                      {'params': self.gc2.parameters(), 'weight_decay': 0}]
+        else:
+            groups = [{'params': self.parameters(), 'weight_decay': self.weight_decay}]
+        optimizer = torch.optim.Adam(groups, lr=self.learning_rate)
         loss_function = nn.CrossEntropyLoss()
-        self.history = {'epoch': [], 'train_loss': [], 'train_acc': [], 'val_loss': [], 'val_acc': []}
+        self.history = {'epoch': [], 'train_loss': [], 'train_acc': [], 'val_loss': [], 'val_acc': [], 'val_bal_acc': []}
 
         for epoch in range(self.max_epoch):
             self.train()                                  # dropout on
@@ -56,11 +68,14 @@ class Method_GCN(method, nn.Module):
                 val_loss = loss_function(out[idx_val], y[idx_val]).item()
                 train_acc = (out[idx_train].argmax(1) == y[idx_train]).float().mean().item()
                 val_acc = (out[idx_val].argmax(1) == y[idx_val]).float().mean().item()
+                pred_val, y_val = out[idx_val].argmax(1), y[idx_val]
+                val_bal_acc = torch.stack([(pred_val[y_val == c] == c).float().mean() for c in y_val.unique()]).mean().item()
 
             self.history['epoch'].append(epoch + 1)
             self.history['train_loss'].append(loss.item())
             self.history['train_acc'].append(train_acc)
             self.history['val_loss'].append(val_loss)
+            self.history['val_bal_acc'].append(val_bal_acc)
             self.history['val_acc'].append(val_acc)
             if epoch == 0 or (epoch + 1) % 20 == 0:
                 print('Epoch', epoch + 1, 'loss:', round(loss.item(), 4), 'train acc:', round(train_acc, 4),

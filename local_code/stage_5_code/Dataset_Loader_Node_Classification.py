@@ -64,6 +64,8 @@ class Dataset_Loader(dataset):
 
     def load(self):
         """Load citation network dataset"""
+        if self.data is not None:
+            return self.data
         print('Loading {} dataset...'.format(self.dataset_name))
 
         # load node data from file
@@ -104,4 +106,5 @@ class Dataset_Loader(dataset):
 
         train_test_val = {'idx_train': idx_train, 'idx_test': idx_test, 'idx_val': idx_val}
         graph = {'node': idx_map, 'edge': edges, 'X': features, 'y': labels, 'utility': {'A': adj, 'reverse_idx': reverse_idx_map}}
-        return {'graph': graph, 'train_test_val': train_test_val}
+        self.data = {'graph': graph, 'train_test_val': train_test_val}
+        return self.data
