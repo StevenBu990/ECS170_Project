@@ -13,17 +13,17 @@ import os
 import time
 
 # ---- experiment settings: change these for each run ----
-RUN_NAME = 'cora'
+RUN_NAME = 'cora_h64'
 DATASET = 'cora'
-HIDDEN_DIM = 16
+HIDDEN_DIM = 64
 DROPOUT = 0.5
 EPOCHS = 200
 LEARNING_RATE = 0.01
-WEIGHT_DECAY = 5e-4
+WEIGHT_DECAY = 5e-3
 WD_FIRST_LAYER_ONLY = True     # weight decay on the first layer only (GCN paper) or on all weights
 NORMALIZE_FEATURES = True
-PROP_STEPS = 0
-ALPHA = 0.1                    # share of the GCN's own prediction kept at each propagation step
+PROP_STEPS = 20
+ALPHA = 0.2                    # share of the GCN's own prediction kept at each propagation step
 SEED = 2
 # ---------------------------------------------------------
 
